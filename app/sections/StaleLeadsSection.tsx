@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
-import { HiOutlineExclamationTriangle, HiOutlineFunnel, HiOutlineChevronDown, HiOutlineChevronUp } from 'react-icons/hi2'
+import React, { useState, useMemo, useCallback } from 'react'
+import { HiOutlineExclamationTriangle, HiOutlineFunnel, HiOutlineChevronDown, HiOutlineChevronUp, HiOutlineArrowDownTray, HiOutlineMagnifyingGlass } from 'react-icons/hi2'
 
 interface FlaggedLead {
   lead_name?: string
@@ -28,15 +28,48 @@ function SeverityBadge({ severity }: { severity: string }) {
 type SeverityFilter = 'all' | 'critical' | 'warning' | 'watch'
 type SortOption = 'days_inactive' | 'deal_value' | 'name'
 
+function exportToCSV(leads: FlaggedLead[]) {
+  const headers = ['Lead Name', 'Company', 'Last Activity Date', 'Days Inactive', 'Deal Value', 'Severity', 'Deal Stage', 'Recommended Action']
+  const rows = leads.map(l => [
+    l?.lead_name ?? '',
+    l?.company ?? '',
+    l?.last_activity_date ?? '',
+    String(l?.days_inactive ?? 0),
+    l?.deal_value ?? '',
+    l?.severity ?? '',
+    l?.deal_stage ?? '',
+    (l?.recommended_action ?? '').replace(/,/g, ';'),
+  ])
+  const csvContent = [headers.join(','), ...rows.map(r => r.map(cell => `"${cell}"`).join(','))].join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `stale-leads-${new Date().toISOString().split('T')[0]}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 export default function StaleLeadsSection({ staleLeads }: StaleLeadsSectionProps) {
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all')
   const [sortBy, setSortBy] = useState<SortOption>('days_inactive')
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [exportMsg, setExportMsg] = useState<string | null>(null)
 
   const filteredAndSorted = useMemo(() => {
     let filtered = staleLeads
     if (severityFilter !== 'all') {
       filtered = filtered.filter(l => (l?.severity ?? '').toLowerCase() === severityFilter)
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase()
+      filtered = filtered.filter(l =>
+        (l?.lead_name ?? '').toLowerCase().includes(q) ||
+        (l?.company ?? '').toLowerCase().includes(q) ||
+        (l?.deal_stage ?? '').toLowerCase().includes(q) ||
+        (l?.deal_value ?? '').toLowerCase().includes(q)
+      )
     }
     const sorted = [...filtered].sort((a, b) => {
       if (sortBy === 'days_inactive') return (b?.days_inactive ?? 0) - (a?.days_inactive ?? 0)
@@ -48,7 +81,19 @@ export default function StaleLeadsSection({ staleLeads }: StaleLeadsSectionProps
       return (a?.lead_name ?? '').localeCompare(b?.lead_name ?? '')
     })
     return sorted
-  }, [staleLeads, severityFilter, sortBy])
+  }, [staleLeads, severityFilter, sortBy, searchQuery])
+
+  const handleExport = useCallback(() => {
+    exportToCSV(filteredAndSorted)
+    setExportMsg(`Exported ${filteredAndSorted.length} leads to CSV`)
+    setTimeout(() => setExportMsg(null), 3000)
+  }, [filteredAndSorted])
+
+  const totalAtRisk = useMemo(() => {
+    return filteredAndSorted.reduce((sum, l) => {
+      return sum + (parseFloat((l?.deal_value ?? '0').replace(/[^0-9.]/g, '')) || 0)
+    }, 0)
+  }, [filteredAndSorted])
 
   const filterButtons: { label: string; value: SeverityFilter }[] = [
     { label: 'All', value: 'all' },
@@ -71,6 +116,23 @@ export default function StaleLeadsSection({ staleLeads }: StaleLeadsSectionProps
 
   return (
     <div className="space-y-4">
+      {totalAtRisk > 0 && (
+        <div className="bg-white/75 backdrop-blur-md border border-white/20 rounded-xl shadow-md p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium" style={{ color: 'hsl(160 25% 40%)' }}>Total Pipeline Value at Risk</p>
+            <p className="text-xl font-semibold" style={{ color: 'hsl(0 84% 60%)' }}>
+              ${totalAtRisk >= 1000000 ? `${(totalAtRisk / 1000000).toFixed(1)}M` : totalAtRisk >= 1000 ? `${(totalAtRisk / 1000).toFixed(0)}K` : totalAtRisk.toFixed(0)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs" style={{ color: 'hsl(160 25% 40%)' }}>{filteredAndSorted.length} leads flagged</p>
+            <p className="text-xs" style={{ color: 'hsl(160 25% 40%)' }}>
+              {filteredAndSorted.filter(l => (l?.severity ?? '').toLowerCase() === 'critical').length} critical
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 rounded-lg" style={{ background: 'hsl(160 30% 93%)' }}>
           {filterButtons.map(btn => (
@@ -85,6 +147,17 @@ export default function StaleLeadsSection({ staleLeads }: StaleLeadsSectionProps
           ))}
         </div>
         <div className="flex items-center gap-2">
+          <div className="relative">
+            <HiOutlineMagnifyingGlass className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5" style={{ color: 'hsl(160 25% 40%)' }} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search leads..."
+              className="pl-8 pr-3 py-1.5 text-xs rounded-lg border bg-white/75 backdrop-blur-md outline-none focus:ring-2 w-40"
+              style={{ borderColor: 'hsl(160 28% 88%)', color: 'hsl(160 35% 8%)' }}
+            />
+          </div>
           <HiOutlineFunnel className="w-4 h-4" style={{ color: 'hsl(160 25% 40%)' }} />
           <select
             value={sortBy}
@@ -96,8 +169,23 @@ export default function StaleLeadsSection({ staleLeads }: StaleLeadsSectionProps
             <option value="deal_value">Deal Value</option>
             <option value="name">Name</option>
           </select>
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all hover:bg-white/50"
+            style={{ borderColor: 'hsl(160 28% 88%)', color: 'hsl(160 85% 35%)' }}
+          >
+            <HiOutlineArrowDownTray className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
         </div>
       </div>
+
+      {exportMsg && (
+        <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          {exportMsg}
+        </div>
+      )}
 
       <div className="bg-white/75 backdrop-blur-md border border-white/20 rounded-xl shadow-md overflow-hidden">
         <div className="overflow-x-auto">

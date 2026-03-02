@@ -1,9 +1,9 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { HiOutlineClock, HiOutlineAdjustmentsHorizontal, HiOutlineLink, HiOutlinePlay, HiOutlinePause, HiOutlineArrowPath } from 'react-icons/hi2'
-import { listSchedules, pauseSchedule, resumeSchedule, triggerScheduleNow, cronToHuman } from '@/lib/scheduler'
-import type { Schedule } from '@/lib/scheduler'
+import { HiOutlineClock, HiOutlineAdjustmentsHorizontal, HiOutlineLink, HiOutlinePlay, HiOutlinePause, HiOutlineArrowPath, HiOutlineDocumentText, HiOutlineCheckCircle, HiOutlineXCircle } from 'react-icons/hi2'
+import { listSchedules, pauseSchedule, resumeSchedule, triggerScheduleNow, cronToHuman, getScheduleLogs } from '@/lib/scheduler'
+import type { Schedule, ExecutionLog } from '@/lib/scheduler'
 
 const AGENT_ID = '69a51ad128202d241f5de7ff'
 const INITIAL_SCHEDULE_ID = '69a51ad625d4d77f732fea38'
@@ -11,12 +11,17 @@ const INITIAL_SCHEDULE_ID = '69a51ad625d4d77f732fea38'
 export default function SettingsSection() {
   const [threshold, setThreshold] = useState(30)
   const [pipelineRules, setPipelineRules] = useState('')
+  const [savedMsg, setSavedMsg] = useState<string | null>(null)
 
   const [schedule, setSchedule] = useState<Schedule | null>(null)
   const [scheduleLoading, setScheduleLoading] = useState(false)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
   const [scheduleSuccess, setScheduleSuccess] = useState<string | null>(null)
   const [triggerLoading, setTriggerLoading] = useState(false)
+
+  const [logs, setLogs] = useState<ExecutionLog[]>([])
+  const [logsLoading, setLogsLoading] = useState(false)
+  const [logsExpanded, setLogsExpanded] = useState(false)
 
   const loadSchedules = useCallback(async () => {
     setScheduleLoading(true)
@@ -35,9 +40,29 @@ export default function SettingsSection() {
     setScheduleLoading(false)
   }, [])
 
+  const loadLogs = useCallback(async () => {
+    if (!schedule) return
+    setLogsLoading(true)
+    try {
+      const result = await getScheduleLogs(schedule.id, { limit: 10 })
+      if (result.success && Array.isArray(result.executions)) {
+        setLogs(result.executions)
+      }
+    } catch (err) {
+      // silent fail for logs
+    }
+    setLogsLoading(false)
+  }, [schedule])
+
   useEffect(() => {
     loadSchedules()
   }, [loadSchedules])
+
+  useEffect(() => {
+    if (schedule && logsExpanded) {
+      loadLogs()
+    }
+  }, [schedule, logsExpanded, loadLogs])
 
   const handleToggleSchedule = async () => {
     if (!schedule) return
@@ -78,8 +103,37 @@ export default function SettingsSection() {
     setTriggerLoading(false)
   }
 
+  const handleSaveSettings = () => {
+    try {
+      localStorage.setItem('crm_threshold', String(threshold))
+      localStorage.setItem('crm_pipeline_rules', pipelineRules)
+      setSavedMsg('Settings saved successfully')
+      setTimeout(() => setSavedMsg(null), 3000)
+    } catch {
+      // localStorage unavailable
+    }
+  }
+
+  useEffect(() => {
+    try {
+      const savedThreshold = localStorage.getItem('crm_threshold')
+      const savedRules = localStorage.getItem('crm_pipeline_rules')
+      if (savedThreshold) setThreshold(parseInt(savedThreshold) || 30)
+      if (savedRules) setPipelineRules(savedRules)
+    } catch {
+      // localStorage unavailable
+    }
+  }, [])
+
   return (
     <div className="space-y-6 max-w-2xl">
+      {savedMsg && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-sm text-emerald-700">
+          <HiOutlineCheckCircle className="w-4 h-4 flex-shrink-0" />
+          {savedMsg}
+        </div>
+      )}
+
       <div className="bg-white/75 backdrop-blur-md border border-white/20 rounded-xl shadow-md p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-emerald-100">
@@ -102,7 +156,21 @@ export default function SettingsSection() {
           />
           <span className="text-sm" style={{ color: 'hsl(160 25% 40%)' }}>days of inactivity</span>
         </div>
-        <p className="text-xs mt-3" style={{ color: 'hsl(160 25% 40%)' }}>Leads with no activity for this many days will be flagged during each sync. Default: 30 days.</p>
+        <div className="mt-3 flex items-center gap-3">
+          <input
+            type="range"
+            min={7}
+            max={120}
+            value={threshold}
+            onChange={(e) => setThreshold(parseInt(e.target.value))}
+            className="flex-1 h-2 rounded-full appearance-none cursor-pointer"
+            style={{ accentColor: 'hsl(160 85% 35%)' }}
+          />
+          <span className="text-xs w-8 text-right" style={{ color: 'hsl(160 25% 40%)' }}>{threshold}d</span>
+        </div>
+        <p className="text-xs mt-2" style={{ color: 'hsl(160 25% 40%)' }}>
+          Leads inactive for {threshold}+ days will be flagged. 14-30 = Watch, 30-60 = Warning, 60+ = Critical.
+        </p>
       </div>
 
       <div className="bg-white/75 backdrop-blur-md border border-white/20 rounded-xl shadow-md p-6">
@@ -123,6 +191,15 @@ export default function SettingsSection() {
           className="w-full px-3 py-2 text-sm rounded-lg border bg-white/80 outline-none focus:ring-2 resize-none"
           style={{ borderColor: 'hsl(160 28% 88%)', color: 'hsl(160 35% 8%)' }}
         />
+        <div className="mt-3 flex justify-end">
+          <button
+            onClick={handleSaveSettings}
+            className="px-4 py-2 text-sm font-medium rounded-lg text-white transition-all hover:opacity-90"
+            style={{ background: 'hsl(160 85% 35%)' }}
+          >
+            Save Settings
+          </button>
+        </div>
       </div>
 
       <div className="bg-white/75 backdrop-blur-md border border-white/20 rounded-xl shadow-md p-6">
@@ -164,11 +241,19 @@ export default function SettingsSection() {
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-lg" style={{ background: 'hsl(160 30% 97%)' }}>
                 <p className="text-xs font-medium" style={{ color: 'hsl(160 25% 40%)' }}>Next Run</p>
-                <p className="text-sm font-medium mt-0.5" style={{ color: 'hsl(160 35% 8%)' }}>{schedule.next_run_time ?? 'Not scheduled'}</p>
+                <p className="text-sm font-medium mt-0.5" style={{ color: 'hsl(160 35% 8%)' }}>
+                  {schedule.next_run_time
+                    ? new Date(schedule.next_run_time).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : 'Not scheduled'}
+                </p>
               </div>
               <div className="p-3 rounded-lg" style={{ background: 'hsl(160 30% 97%)' }}>
                 <p className="text-xs font-medium" style={{ color: 'hsl(160 25% 40%)' }}>Last Run</p>
-                <p className="text-sm font-medium mt-0.5" style={{ color: 'hsl(160 35% 8%)' }}>{schedule.last_run_at ?? 'Never'}</p>
+                <p className="text-sm font-medium mt-0.5" style={{ color: 'hsl(160 35% 8%)' }}>
+                  {schedule.last_run_at
+                    ? new Date(schedule.last_run_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : 'Never'}
+                </p>
               </div>
             </div>
 
@@ -197,6 +282,53 @@ export default function SettingsSection() {
                 {triggerLoading ? <HiOutlineArrowPath className="w-4 h-4 animate-spin" /> : <HiOutlinePlay className="w-4 h-4" />}
                 Trigger Now
               </button>
+            </div>
+
+            <div className="border-t pt-4" style={{ borderColor: 'hsl(160 28% 88%)' }}>
+              <button
+                onClick={() => setLogsExpanded(!logsExpanded)}
+                className="flex items-center gap-2 text-xs font-medium w-full justify-between"
+                style={{ color: 'hsl(160 35% 8%)' }}
+              >
+                <span className="flex items-center gap-2">
+                  <HiOutlineDocumentText className="w-4 h-4" />
+                  Schedule Run History
+                </span>
+                {logsExpanded ? <HiOutlineArrowPath className="w-3.5 h-3.5" style={{ color: 'hsl(160 25% 40%)' }} /> : <span className="text-xs" style={{ color: 'hsl(160 25% 40%)' }}>View</span>}
+              </button>
+              {logsExpanded && (
+                <div className="mt-3 space-y-2">
+                  {logsLoading && (
+                    <div className="flex items-center justify-center gap-2 py-4">
+                      <HiOutlineArrowPath className="w-4 h-4 animate-spin" style={{ color: 'hsl(160 85% 35%)' }} />
+                      <span className="text-xs" style={{ color: 'hsl(160 25% 40%)' }}>Loading logs...</span>
+                    </div>
+                  )}
+                  {!logsLoading && logs.length === 0 && (
+                    <p className="text-xs text-center py-4" style={{ color: 'hsl(160 25% 40%)' }}>No execution logs yet.</p>
+                  )}
+                  {logs.map((log, i) => (
+                    <div key={log.id || i} className="flex items-center justify-between p-3 rounded-lg text-xs" style={{ background: 'hsl(160 30% 97%)' }}>
+                      <div className="flex items-center gap-2">
+                        {log.success ? (
+                          <HiOutlineCheckCircle className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <HiOutlineXCircle className="w-4 h-4 text-red-600" />
+                        )}
+                        <span style={{ color: 'hsl(160 35% 8%)' }}>
+                          {new Date(log.executed_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span style={{ color: 'hsl(160 25% 40%)' }}>Attempt {log.attempt}/{log.max_attempts}</span>
+                        <span className={`px-2 py-0.5 rounded-full font-medium ${log.success ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                          {log.success ? 'Success' : 'Failed'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : (
