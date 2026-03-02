@@ -1,0 +1,50 @@
+{
+  "agents": {
+    "deal_stage_agent": {
+      "agent_id": "69a51ab68f619685109a6cc6",
+      "name": "Deal Stage Agent",
+      "type": "sub-agent",
+      "tools": ["hubspot"],
+      "response_schema_file": "response_schemas/deal_stage_agent_response.json"
+    },
+    "comm_logger_agent": {
+      "agent_id": "69a51ab722f1121a097a441c",
+      "name": "Communication Logger Agent",
+      "type": "sub-agent",
+      "tools": ["gmail", "hubspot"],
+      "response_schema_file": "response_schemas/communication_logger_agent_response.json"
+    },
+    "stale_lead_agent": {
+      "agent_id": "69a51ab80745d29a25771901",
+      "name": "Stale Lead Detector Agent",
+      "type": "sub-agent",
+      "tools": ["hubspot"],
+      "response_schema_file": "response_schemas/stale_lead_detector_agent_response.json"
+    },
+    "manager_agent": {
+      "agent_id": "69a51ad128202d241f5de7ff",
+      "name": "CRM Orchestrator",
+      "type": "manager",
+      "managed_agents": [
+        "69a51ab68f619685109a6cc6",
+        "69a51ab722f1121a097a441c",
+        "69a51ab80745d29a25771901"
+      ],
+      "response_schema_file": "response_schemas/crm_orchestrator_response.json"
+    }
+  },
+  "schedules": {
+    "daily_crm_sync": {
+      "schedule_id": "69a51ad625d4d77f732fea38",
+      "agent_id": "69a51ad128202d241f5de7ff",
+      "agent_name": "CRM Orchestrator",
+      "cron_expression": "0 8 * * *",
+      "timezone": "America/New_York",
+      "message": "Run full CRM sync — update deal stages, log communications, and flag stale leads",
+      "is_active": false,
+      "max_retries": 3,
+      "retry_delay": 300
+    }
+  },
+  "primary_agent_id": "69a51ad128202d241f5de7ff"
+}

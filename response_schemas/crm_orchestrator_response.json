@@ -1,0 +1,138 @@
+{
+  "agent_name": "CRM Orchestrator",
+  "agent_id": "69a51ad128202d241f5de7ff",
+  "description": "Coordinates deal updates, communication logging, and stale lead detection; aggregates results into a unified sync report",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "result": {
+      "sync_timestamp": "string",
+      "overall_summary": "string",
+      "deal_updates": {
+        "deals_analyzed": "number",
+        "deals_updated": [
+          {
+            "deal_name": "string",
+            "deal_value": "string",
+            "old_stage": "string",
+            "new_stage": "string",
+            "reason": "string"
+          }
+        ],
+        "deals_attention_needed": [
+          {
+            "deal_name": "string",
+            "issue": "string",
+            "recommended_action": "string"
+          }
+        ]
+      },
+      "communication_log": {
+        "emails_processed": "number",
+        "communications_logged": [
+          {
+            "contact_name": "string",
+            "deal_name": "string",
+            "email_subject": "string",
+            "direction": "string",
+            "logged_at": "string"
+          }
+        ],
+        "unmatched_emails": [
+          {
+            "email_subject": "string",
+            "sender": "string",
+            "reason": "string"
+          }
+        ]
+      },
+      "stale_leads": {
+        "total_contacts_scanned": "number",
+        "flagged_leads": [
+          {
+            "lead_name": "string",
+            "company": "string",
+            "last_activity_date": "string",
+            "days_inactive": "number",
+            "deal_value": "string",
+            "severity": "string",
+            "recommended_action": "string",
+            "deal_stage": "string"
+          }
+        ],
+        "summary_by_severity": {
+          "critical": "number",
+          "warning": "number",
+          "watch": "number"
+        }
+      },
+      "sync_status": "string"
+    }
+  },
+  "example_response": {
+    "result": {
+      "sync_timestamp": "sample string",
+      "overall_summary": "sample string",
+      "deal_updates": {
+        "deals_analyzed": 0,
+        "deals_updated": [
+          {
+            "deal_name": "sample string",
+            "deal_value": "sample string",
+            "old_stage": "sample string",
+            "new_stage": "sample string",
+            "reason": "sample string"
+          }
+        ],
+        "deals_attention_needed": [
+          {
+            "deal_name": "sample string",
+            "issue": "sample string",
+            "recommended_action": "sample string"
+          }
+        ]
+      },
+      "communication_log": {
+        "emails_processed": 0,
+        "communications_logged": [
+          {
+            "contact_name": "sample string",
+            "deal_name": "sample string",
+            "email_subject": "sample string",
+            "direction": "sample string",
+            "logged_at": "sample string"
+          }
+        ],
+        "unmatched_emails": [
+          {
+            "email_subject": "sample string",
+            "sender": "sample string",
+            "reason": "sample string"
+          }
+        ]
+      },
+      "stale_leads": {
+        "total_contacts_scanned": 0,
+        "flagged_leads": [
+          {
+            "lead_name": "sample string",
+            "company": "sample string",
+            "last_activity_date": "sample string",
+            "days_inactive": 0,
+            "deal_value": "sample string",
+            "severity": "sample string",
+            "recommended_action": "sample string",
+            "deal_stage": "sample string"
+          }
+        ],
+        "summary_by_severity": {
+          "critical": 0,
+          "warning": 0,
+          "watch": 0
+        }
+      },
+      "sync_status": "sample string"
+    }
+  }
+}

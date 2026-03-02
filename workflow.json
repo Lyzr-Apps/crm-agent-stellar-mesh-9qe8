@@ -1,0 +1,114 @@
+{
+  "workflow": {
+    "nodes": [
+      {
+        "id": "input_node",
+        "type": "Input",
+        "label": "User Query",
+        "nodeCategory": "input"
+      },
+      {
+        "id": "manager_agent",
+        "type": "Agent",
+        "label": "CRM Orchestrator",
+        "nodeCategory": "agent"
+      },
+      {
+        "id": "deal_stage_agent",
+        "type": "Agent",
+        "label": "Deal Stage Agent",
+        "nodeCategory": "agent"
+      },
+      {
+        "id": "comm_logger_agent",
+        "type": "Agent",
+        "label": "Communication Logger Agent",
+        "nodeCategory": "agent"
+      },
+      {
+        "id": "stale_lead_agent",
+        "type": "Agent",
+        "label": "Stale Lead Detector Agent",
+        "nodeCategory": "agent"
+      },
+      {
+        "id": "output_node",
+        "type": "Output",
+        "label": "Sync Report",
+        "nodeCategory": "end"
+      }
+    ],
+    "edges": [
+      { "source": "input_node", "target": "manager_agent" },
+      { "source": "manager_agent", "target": "deal_stage_agent" },
+      { "source": "manager_agent", "target": "comm_logger_agent" },
+      { "source": "manager_agent", "target": "stale_lead_agent" },
+      { "source": "deal_stage_agent", "target": "output_node" },
+      { "source": "comm_logger_agent", "target": "output_node" },
+      { "source": "stale_lead_agent", "target": "output_node" }
+    ]
+  },
+  "agents": {
+    "deal_stage_agent": {
+      "agent_id": "69a51ab68f619685109a6cc6",
+      "name": "Deal Stage Agent",
+      "description": "Analyzes recent deal activity (emails, meetings, notes) and updates deal stages in HubSpot based on engagement signals and pipeline rules",
+      "role": "CRM Deal Stage Analyst",
+      "model": "gpt-4.1",
+      "provider": "openai",
+      "temperature": 0.2,
+      "top_p": 1,
+      "tools": ["hubspot"],
+      "type": "sub-agent"
+    },
+    "comm_logger_agent": {
+      "agent_id": "69a51ab722f1121a097a441c",
+      "name": "Communication Logger Agent",
+      "description": "Fetches recent emails from Gmail, matches them to HubSpot contacts/deals, and creates activity log entries in the CRM",
+      "role": "CRM Communication Logger",
+      "model": "gpt-4.1",
+      "provider": "openai",
+      "temperature": 0.2,
+      "top_p": 1,
+      "tools": ["gmail", "hubspot"],
+      "type": "sub-agent"
+    },
+    "stale_lead_agent": {
+      "agent_id": "69a51ab80745d29a25771901",
+      "name": "Stale Lead Detector Agent",
+      "description": "Scans HubSpot contacts and deals for inactivity beyond configurable thresholds, flags stale leads, and generates re-engagement recommendations",
+      "role": "Stale Lead Detection Specialist",
+      "model": "gpt-4.1",
+      "provider": "openai",
+      "temperature": 0.3,
+      "top_p": 1,
+      "tools": ["hubspot"],
+      "type": "sub-agent"
+    },
+    "manager_agent": {
+      "agent_id": "69a51ad128202d241f5de7ff",
+      "name": "CRM Orchestrator",
+      "description": "Coordinates deal updates, communication logging, and stale lead detection; aggregates results into a unified sync report",
+      "role": "CRM Operations Manager",
+      "model": "gpt-4.1",
+      "provider": "openai",
+      "temperature": 0.3,
+      "top_p": 1,
+      "tools": [],
+      "type": "manager",
+      "managed_agents": [
+        "69a51ab68f619685109a6cc6",
+        "69a51ab722f1121a097a441c",
+        "69a51ab80745d29a25771901"
+      ]
+    }
+  },
+  "schedule": {
+    "schedule_id": "69a51ad625d4d77f732fea38",
+    "agent_id": "69a51ad128202d241f5de7ff",
+    "cron_expression": "0 8 * * *",
+    "timezone": "America/New_York",
+    "message": "Run full CRM sync — update deal stages, log communications, and flag stale leads",
+    "is_active": false
+  }
+}
